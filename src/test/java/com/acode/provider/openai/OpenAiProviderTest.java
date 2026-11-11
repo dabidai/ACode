@@ -28,6 +28,14 @@ class OpenAiProviderTest {
     }
 
     @Test
+    void streamedUsageIsExplicitlyOptIn() throws Exception {
+        var ordinary = ChatRequest.builder().model("m").message(ChatMessage.of(ChatMessage.Role.USER, "OK")).build();
+        assertFalse(body(ordinary).has("stream_options"));
+        var measured = ChatRequest.builder().model("m").includeUsage(true).messages(ordinary.messages()).build();
+        assertTrue(body(measured).path("stream_options").path("include_usage").asBoolean());
+    }
+
+    @Test
     void toolsListEmittedAsOpenAiToolArrayWhenSet() throws Exception {
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ReadFileTool());

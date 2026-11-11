@@ -23,6 +23,7 @@ public class ChatRequest {
     private final boolean thinking;
     private final int maxTokens;
     private final List<Tool> tools;
+    private final boolean includeUsage;
 
     private ChatRequest(Builder builder) {
         this.messages = List.copyOf(builder.messages);
@@ -30,6 +31,7 @@ public class ChatRequest {
         this.thinking = builder.thinking;
         this.maxTokens = builder.maxTokens;
         this.tools = List.copyOf(builder.tools);
+        this.includeUsage = builder.includeUsage;
     }
 
     public List<ChatMessage> messages() {
@@ -57,12 +59,16 @@ public class ChatRequest {
         return new Builder();
     }
 
+    /** Opt in to streamed usage where supported; off for compatible services by default. */
+    public boolean includeUsage() { return includeUsage; }
+
     public static class Builder {
 
         private final List<ChatMessage> messages = new ArrayList<>();
         private final List<Tool> tools = new ArrayList<>();
         private String model;
         private boolean thinking;
+        private boolean includeUsage;
         private int maxTokens = DEFAULT_MAX_TOKENS;
 
         public Builder message(ChatMessage message) {
@@ -82,6 +88,11 @@ public class ChatRequest {
 
         public Builder thinking(boolean thinking) {
             this.thinking = thinking;
+            return this;
+        }
+
+        public Builder includeUsage(boolean includeUsage) {
+            this.includeUsage = includeUsage;
             return this;
         }
 

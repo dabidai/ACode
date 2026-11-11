@@ -16,6 +16,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  */
 public class McpToolWrapper implements Tool {
 
+    @Override public com.acode.tool.ToolOrigin origin() { return com.acode.tool.ToolOrigin.MCP; }
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final String serverName;

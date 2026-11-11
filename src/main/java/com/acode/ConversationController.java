@@ -245,6 +245,8 @@ public class ConversationController {
         Conversation source = conversation;
         if (snapshot != null && snapshot.model() != null) {
             source = new Conversation(snapshot.model(), conversation.thinking(), conversation.maxTokens(), conversation.maxContextTokens());
+            source.mcpTools().setEnabled(conversation.mcpTools().enabled());
+            source.mcpTools().setDiscoveryAllowed(conversation.mcpTools().discoveryAllowed());
             source.setSystemPrompt(conversation.systemPrompt());
             source.setEnvironment(conversation.environment());
             source.replaceAll(List.copyOf(conversation.history()));
@@ -301,6 +303,15 @@ public class ConversationController {
         this.conversation = new Conversation(config.getModel(), thinking, MAX_TOKENS,
                 config.getMaxContextTokens());
         this.toolRegistry = new ToolRegistry();
+        conversation.mcpTools().setEnabled(config.isMcpLazyLoading());
+        toolRegistry.register(new com.acode.mcp.LoadMcpToolsTool());
+        conversation.setRequestOverheadSource(() -> {
+            var eligible = com.acode.tool.ToolVisibilityPolicy.eligible(toolRegistry, planMode,
+                    skillRuntime == null ? null : skillRuntime.snapshot(),
+                    config.isCoordinatorMode() ? com.acode.team.CoordinatorMode.ALLOWED : null);
+            var view = com.acode.tool.ToolVisibilityPolicy.expose(toolRegistry, eligible, conversation.mcpTools());
+            return com.acode.context.RequestOverheadEstimator.estimate(view.tools(), view.catalog());
+        });
         DefaultToolset.registerAll(toolRegistry);
         toolRegistry.register(new ExitPlanModeTool());
         toolRegistry.register(new AskUserTool());

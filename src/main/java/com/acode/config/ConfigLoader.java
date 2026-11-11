@@ -27,7 +27,7 @@ public class ConfigLoader {
     private static final List<String> KNOWN_KEYS =
             List.of("protocol", "model", "base_url", "api_key",
                     "max_context_tokens", "max_iterations", "tee", "permission_mode", "thinking",
-                    "memory_auto", "mcp_servers", "verification_agent", "worktree", "COORDINATOR_MODE");
+                    "memory_auto", "mcp_servers", "mcp_lazy_loading", "verification_agent", "worktree", "COORDINATOR_MODE");
 
     /** 生产入口：全局配置在用户主目录，项目级配置在当前工作目录 */
     public static AppConfig loadDefault() {
@@ -206,6 +206,11 @@ public class ConfigLoader {
             Object value = map.get("verification_agent");
             if (!(value instanceof Boolean enabled)) throw new ConfigException(source + ": verification_agent 必须是 true/false");
             config.setVerificationAgent(enabled);
+        }
+        if (map.containsKey("mcp_lazy_loading")) {
+            if (!(map.get("mcp_lazy_loading") instanceof Boolean enabled))
+                throw new ConfigException(source + ": mcp_lazy_loading 必须是 true/false");
+            config.setMcpLazyLoading(enabled);
         }
         if (map.containsKey("mcp_servers")) {
             Object value = map.get("mcp_servers");

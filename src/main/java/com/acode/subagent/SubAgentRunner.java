@@ -52,6 +52,9 @@ public final class SubAgentRunner {
             String requestedModel = model == null || model.isBlank() ? (fork ? "inherit" : definition.model()) : model;
             String childModel = fork || requestedModel.equals("inherit") ? parent.model() : requestedModel;
             var conversation = new Conversation(childModel, parent.thinking(), parent.maxTokens(), parent.maxContextTokens());
+            conversation.mcpTools().setEnabled(parent.mcpTools().enabled());
+            conversation.mcpTools().setDiscoveryAllowed(com.acode.tool.ToolVisibilityPolicy.discoveryAllowed(tools, parent.mcpTools())
+                    && (definition == null || !definition.disallowedTools().contains(com.acode.mcp.LoadMcpToolsTool.NAME)));
             conversation.setSystemPrompt(fork ? parent.systemPrompt() : definition.systemPrompt());
             conversation.setEnvironment(parent.environment());
             if (fork || history != null) conversation.replaceAll(copy(history == null ? parent.history() : history));

@@ -56,6 +56,8 @@ public class Agent {
     private com.acode.skill.SkillRuntime skillRuntime;
     private java.util.Set<String> requestToolNames;
     private long skillGeneration;
+    private long mcpGeneration;
+    private java.util.Set<String> requestMcpCandidates = java.util.Set.of();
     public void setSkillRuntime(com.acode.skill.SkillRuntime runtime) { this.skillRuntime = runtime; }
     private java.util.function.Supplier<ChatMessage> turnReminderSource;
     private Runnable requestAccepted;
@@ -182,6 +184,14 @@ public class Agent {
         this.maxIterations = maxIterations;
         this.contextManager = contextManager;
         this.epoch = conversation.currentEpoch();
+        if (registry.get(com.acode.mcp.LoadMcpToolsTool.NAME) == null
+                && registry.list().stream().anyMatch(tool -> tool.origin() == com.acode.tool.ToolOrigin.MCP))
+            registry.register(new com.acode.mcp.LoadMcpToolsTool());
+        conversation.setDefaultRequestOverheadSource(() -> {
+            var view = toolView(skillRuntime == null ? null : skillRuntime.snapshot());
+            return com.acode.context.RequestOverheadEstimator.estimate(view.tools(), view.catalog())
+                    + Conversation.estimateTokens(systemPromptSuffix);
+        });
     }
 
     /** 虚拟线程跑循环，返回事件队列（调用方随即订阅） */
@@ -500,16 +510,50 @@ public class Agent {
         executor.setHookEngine(hookEngine);
         if (requestToolNames != null) executor.setAllowedNames(requestToolNames);
         var candidates = new java.util.concurrent.ConcurrentHashMap<String, com.acode.skill.SkillActivation>();
+        var mcpCandidates = new java.util.concurrent.ConcurrentHashMap<String, com.acode.mcp.McpToolRuntime.Prepared>();
+        executor.setDeferredToolNames(java.util.Set.of("LoadSkill", com.acode.mcp.LoadMcpToolsTool.NAME));
         executor.setStagedExecution((call, tool) -> {
             if (skillRuntime != null && tool instanceof com.acode.skill.LoadSkillTool load) {
                 var candidate = load.prepare(call.input());
                 candidates.put(call.id(), candidate);
                 return candidate.result();
             }
+            if (tool instanceof com.acode.mcp.LoadMcpToolsTool load) {
+                var candidate = load.prepare(call.input(), conversation.mcpTools(), requestMcpCandidates, mcpGeneration);
+                mcpCandidates.put(call.id(), candidate);
+                return candidate.result();
+            }
             return null;
         });
         List<ToolResult> results = executor.execute(toolUses, events, cancelled);
         if (skillRuntime != null) skillRuntime.drainWarnings().forEach(warning -> emit(new Notice(warning)));
+        synchronized (conversation) {
+            boolean valid = !cancelled.get() && epoch == conversation.currentEpoch();
+            boolean validSkills = valid && skillRuntime != null && skillGeneration == skillRuntime.generation();
+            var finalSkills = new ArrayList<com.acode.skill.SkillActivation>();
+            for (int i = 0; i < toolUses.size(); i++) {
+                var candidate = candidates.get(toolUses.get(i).id());
+                if (candidate == null || !results.get(i).isSuccess() || !candidate.successful()) continue;
+                if (validSkills) finalSkills.add(candidate);
+                else results.set(i, ToolResult.failure("加载已失效，请重新加载"));
+            }
+            var projected = skillRuntime == null ? null : skillRuntime.project(finalSkills);
+            var allowed = toolView(projected).candidates();
+            for (int i = 0; i < toolUses.size(); i++) {
+                var candidate = mcpCandidates.get(toolUses.get(i).id());
+                if (candidate != null && results.get(i).isSuccess()) {
+                    boolean denied = !com.acode.tool.ToolVisibilityPolicy.discoveryAllowed(registry, conversation.mcpTools());
+                    results.set(i, conversation.mcpTools().commit(candidate, denied ? java.util.Set.of() : allowed, epoch, !valid));
+                }
+            }
+            appendBatchResults(toolUses, results);
+            if (validSkills) for (var candidate : finalSkills) skillRuntime.commitToHistory(candidate, conversation, epoch);
+        }
+        // Publish only finalized staged outcomes, outside the Conversation lock (Hooks may run commands).
+        for (int i = 0; i < toolUses.size(); i++) executor.publishDeferred(toolUses.get(i), results.get(i), events, cancelled);
+    }
+
+    private void appendBatchResults(List<ToolUseBlock> toolUses, List<ToolResult> results) {
         List<ToolResultBlock> blocks;
         if (contextManager != null) {
             // ch07 Layer-1：超长结果落盘 + 定长预览，同批聚合限流（信息不丢，模型可按路径读回）
@@ -527,17 +571,7 @@ public class Agent {
                 blocks.add(new ToolResultBlock(toolUses.get(i).id(), result.content(), result.isError()));
             }
         }
-        synchronized (conversation) {
-            conversation.addToolResults(epoch, blocks);
-            if (skillRuntime != null && !cancelled.get() && epoch == conversation.currentEpoch()
-                    && skillGeneration == skillRuntime.generation()) {
-                for (int i = 0; i < toolUses.size(); i++) {
-                    var candidate = candidates.get(toolUses.get(i).id());
-                    if (candidate != null && results.get(i).isSuccess())
-                        skillRuntime.commitToHistory(candidate, conversation, epoch);
-                }
-            }
-        }
+        conversation.addToolResults(epoch, blocks);
     }
 
     /** 取消时未执行的调用补「已取消」结果入历史（R5） */
@@ -551,7 +585,6 @@ public class Agent {
 
     /** 按 plan 模式组装请求：工具列表动态过滤 + 轮次级 system-reminder 提醒（尾插，仅进请求不进历史） */
     private ChatRequest buildPlanAwareRequest(int turn) {
-        List<Tool> tools = planMode ? planTools() : normalTools();
         String model = null;
         if (skillRuntime != null) {
             skillGeneration = skillRuntime.generation();
@@ -561,13 +594,12 @@ public class Agent {
                 conversation.addMessage(epoch, ChatMessage.of(ChatMessage.Role.USER, invalidated));
             }
             var snapshot = skillRuntime.snapshot();
-            tools = snapshot.filter(tools);
             model = snapshot.model();
         }
-        if (toolCeiling != null) {
-            var allowed = toolCeiling.get();
-            tools = tools.stream().filter(tool -> allowed.contains(tool.name())).toList();
-        }
+        var view = toolView(skillRuntime == null ? null : skillRuntime.snapshot());
+        List<Tool> tools = view.tools();
+        mcpGeneration = conversation.mcpTools().generation();
+        requestMcpCandidates = view.candidates();
         requestToolNames = tools.stream().map(Tool::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
         List<ChatMessage> reminders = new ArrayList<>();
         ChatMessage reminder = planMode ? SystemReminder.wrap(PlanModePrompt.buildReminder(turn))
@@ -578,26 +610,21 @@ public class Agent {
             ChatMessage dynamic = turnReminderSource.get();
             if (dynamic != null) reminders.add(dynamic);
         }
-        return conversation.buildRequestWithReminders(tools, reminders, model, systemPromptSuffix);
+        String suffix = systemPromptSuffix == null ? "" : systemPromptSuffix;
+        if (!view.catalog().isEmpty()) suffix += "\n\n" + view.catalog();
+        return conversation.buildRequestWithReminders(tools, reminders, model, suffix);
     }
 
-    /** plan 模式工具列表：读类工具 + ExitPlanMode，各恰好一次 */
-    private List<Tool> planTools() {
-        List<Tool> result = new ArrayList<>();
-        for (Tool tool : registry.availableList()) {
-            if (tool.permission() == Permission.READ && !EXIT_PLAN_MODE.equals(tool.name())) {
-                result.add(tool);
-            }
+    private com.acode.tool.ToolVisibilityPolicy.View toolView(com.acode.skill.SkillRuntime.Snapshot skill) {
+        var eligible = com.acode.tool.ToolVisibilityPolicy.eligible(registry, planMode, skill,
+                toolCeiling == null ? null : toolCeiling.get());
+        // Existing callers may use plan mode without registering ExitPlanMode.
+        if (planMode && eligible.stream().noneMatch(tool -> EXIT_PLAN_MODE.equals(tool.name()))
+                && (skill == null || skill.allows(EXIT_PLAN_MODE))
+                && (toolCeiling == null || toolCeiling.get().contains(EXIT_PLAN_MODE))) {
+            var withExit = new ArrayList<>(eligible); withExit.add(exitPlanMode); eligible = withExit;
         }
-        result.add(exitPlanMode);
-        return result;
-    }
-
-    /** 普通模式工具列表：全部可用工具去掉 ExitPlanMode */
-    private List<Tool> normalTools() {
-        return registry.availableList().stream()
-                .filter(tool -> !EXIT_PLAN_MODE.equals(tool.name()))
-                .toList();
+        return com.acode.tool.ToolVisibilityPolicy.expose(registry, eligible, conversation.mcpTools());
     }
 
     private static boolean hasExitPlanMode(List<ToolUseBlock> toolUses) {

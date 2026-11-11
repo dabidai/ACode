@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.JsonNode;
  */
 public interface Tool {
 
+    default ToolOrigin origin() { return ToolOrigin.BUILTIN; }
+
     /** 唯一名称，模型通过该名称调用工具 */
     String name();
 

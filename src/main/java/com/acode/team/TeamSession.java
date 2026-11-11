@@ -111,6 +111,9 @@ public final class TeamSession implements AutoCloseable {
             String requested = model == null || model.isBlank() ? definition == null ? "inherit" : definition.model() : model;
             String childModel = requested.equals("inherit") ? parent.model() : requested;
             var conversation = new Conversation(childModel, parent.thinking(), parent.maxTokens(), parent.maxContextTokens());
+            conversation.mcpTools().setEnabled(parent.mcpTools().enabled());
+            conversation.mcpTools().setDiscoveryAllowed(ToolVisibilityPolicy.discoveryAllowed(parentTools, parent.mcpTools())
+                    && (definition == null || !definition.disallowedTools().contains(com.acode.mcp.LoadMcpToolsTool.NAME)));
             conversation.setSystemPrompt((definition == null ? parent.systemPrompt() : definition.systemPrompt()) + "\n\n" + TEAM_PROMPT
                     + (approvalRequired ? "\n修改前用 SendMessage 向 lead 提交计划，等待包含精确操作的审批回复。" : ""));
             conversation.setEnvironment(parent.environment());

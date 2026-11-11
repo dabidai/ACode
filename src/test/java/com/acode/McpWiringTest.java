@@ -36,7 +36,14 @@ class McpWiringTest {
 
     @Test
     void configuredMcpServerToolsRegisteredBeforeAgentBuilds() throws Exception {
+        verifyWiring(true);
+    }
+
+    @Test void eagerCompatibilityIncludesMcpSchemaOnFirstRequest() throws Exception { verifyWiring(false); }
+
+    private void verifyWiring(boolean lazy) throws Exception {
         AppConfig config = new AppConfig();
+        config.setMcpLazyLoading(lazy);
         config.setProtocol("anthropic");
         config.setModel("test-model");
         config.setMaxContextTokens(8000);
@@ -64,7 +71,9 @@ class McpWiringTest {
             assertFalse(requests.isEmpty(), "应发出首轮请求");
             boolean hasMcpTool = requests.get(0).tools().stream()
                     .anyMatch(tool -> "srv_echo".equals(tool.name()));
-            assertTrue(hasMcpTool, "Agent 首轮请求工具列表应含 MCP 工具 srv_echo（注册在 Agent 构建前）");
+            org.junit.jupiter.api.Assertions.assertEquals(!lazy, hasMcpTool);
+            org.junit.jupiter.api.Assertions.assertEquals(lazy, requests.getFirst().tools().stream().anyMatch(t -> t.name().equals("LoadMcpTools")));
+            org.junit.jupiter.api.Assertions.assertEquals(lazy, requests.getFirst().messages().stream().anyMatch(m -> m.content().contains("MCP tool name catalog") && m.content().contains("srv_echo")));
         } finally {
             controller.closeMcpManager(); // 清理 stdio 子进程，避免测试残留
         }

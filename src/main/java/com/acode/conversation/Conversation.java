@@ -32,6 +32,16 @@ public class Conversation {
     private final boolean thinking;
     private final int maxTokens;
     private final int maxContextTokens;
+    private final com.acode.mcp.McpToolRuntime mcpTools;
+    private volatile java.util.function.IntSupplier requestOverhead = () -> 0;
+    private boolean overheadConfigured;
+    public com.acode.mcp.McpToolRuntime mcpTools() { return mcpTools; }
+    public synchronized void setRequestOverheadSource(java.util.function.IntSupplier source) {
+        requestOverhead = source; overheadConfigured = true;
+    }
+    public synchronized void setDefaultRequestOverheadSource(java.util.function.IntSupplier source) {
+        if (!overheadConfigured) requestOverhead = source;
+    }
 
     /** 历史代次：每次新 exchange 递增，旧 agent 线程的迟到写入被带代次校验忽略（防取消后并发写） */
     private long epoch = 0;
@@ -56,6 +66,7 @@ public class Conversation {
         this.thinking = thinking;
         this.maxTokens = maxTokens;
         this.maxContextTokens = maxContextTokens;
+        this.mcpTools = new com.acode.mcp.McpToolRuntime(this);
     }
 
     /** 追加一条消息到完整历史（不分代次，无条件写入） */
@@ -219,6 +230,7 @@ public class Conversation {
             sum += estimateTokens(environment);
         }
         sum += estimateMessages(messages);
+        sum += requestOverhead.getAsInt();
         return sum;
     }
 

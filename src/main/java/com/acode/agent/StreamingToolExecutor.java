@@ -56,6 +56,14 @@ public class StreamingToolExecutor {
     private final PermissionChecker permissionChecker;
     private java.util.Set<String> allowedNames;
     private java.util.function.BiFunction<ToolUseBlock, Tool, ToolResult> stagedExecution;
+    private java.util.Set<String> deferredToolNames = java.util.Set.of();
+    private final java.util.Set<String> deferredCalls = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public void setDeferredToolNames(java.util.Set<String> names) { deferredToolNames = java.util.Set.copyOf(names); }
+    public void publishDeferred(ToolUseBlock call, ToolResult result, BlockingQueue<AgentEvent> events, AtomicBoolean cancelled) {
+        if (!deferredCalls.remove(call.id())) return;
+        postHook(call, result, events, cancelled);
+        AgentEvent.putSafe(events, new ToolResultEvent(call.id(), call.name(), result.content(), result.isError(), 0, result.display()));
+    }
 
     public void setAllowedNames(java.util.Set<String> names) { this.allowedNames = java.util.Set.copyOf(names); }
     public void setStagedExecution(java.util.function.BiFunction<ToolUseBlock, Tool, ToolResult> execution) {
@@ -229,13 +237,16 @@ public class StreamingToolExecutor {
         }
         long start = System.nanoTime();
         ToolResult result = stagedExecution == null ? null : stagedExecution.apply(call, tool);
+        boolean deferred = result != null && deferredToolNames.contains(call.name());
+        if (deferred) deferredCalls.add(call.id());
         if (result == null) result = executor.execute(call.name(), call.input());
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         if (cancelled.get()) {
             return;
         }
-        if (tool != null) postHook(call, result, events, cancelled);
+        if (tool != null && !deferred) postHook(call, result, events, cancelled);
         results[index] = result;
+        if (deferred) return;
         AgentEvent.putSafe(events, new ToolResultEvent(call.id(), call.name(),
                 result.content(), result.isError(), elapsedMs, result.display()));
     }

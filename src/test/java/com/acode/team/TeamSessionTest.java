@@ -49,6 +49,40 @@ class TeamSessionTest {
                 .execute(JSON.readTree(json), new ToolContext(root));
     }
 
+    @Test void teammateMcpActivationSurvivesWakeAndStartsWithNamesOnly() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger(); var registry = new ToolRegistry();
+        registry.register(com.acode.mcp.McpToolFixture.tool("srv_echo", Permission.READ, "remote schema", JSON.createObjectNode(), calls));
+        var load = JSON.createObjectNode(); load.putArray("names").add("srv_echo");
+        var provider = FakeProvider.scripted(List.of(
+                List.of(FakeProvider.toolUse("load", "LoadMcpTools", load), FakeProvider.complete()),
+                List.of(FakeProvider.toolUse("echo", "srv_echo", JSON.createObjectNode()), FakeProvider.complete()),
+                List.of(FakeProvider.delta("done"), FakeProvider.complete()),
+                List.of(FakeProvider.toolUse("echo2", "srv_echo", JSON.createObjectNode()), FakeProvider.complete()),
+                List.of(FakeProvider.delta("done again"), FakeProvider.complete())));
+        try (var session = session(provider, registry)) {
+            session.create("team", null); assertTrue(session.spawn("team", "alice", "work", null, null, false).isSuccess()); finished("alice");
+            assertFalse(provider.receivedRequests().getFirst().tools().stream().anyMatch(t -> t.name().equals("srv_echo")));
+            assertTrue(provider.receivedRequests().getFirst().tools().stream().anyMatch(t -> t.name().equals("LoadMcpTools")));
+            assertTrue(call(session, "SendMessage", "{\"to\":\"alice\",\"summary\":\"please continue this small task\",\"message\":\"again\"}").isSuccess()); finished("alice");
+            assertTrue(provider.receivedRequests().get(3).tools().stream().anyMatch(t -> t.name().equals("srv_echo")));
+            assertEquals(2, calls.get());
+        }
+    }
+
+    @Test void approvalDecoratorRetainsMcpOriginAndExactExecutionGrants() {
+        var count = new java.util.concurrent.atomic.AtomicInteger(); var approval = new TeamApproval();
+        var tool = com.acode.mcp.McpToolFixture.tool("srv_write", Permission.WRITE, "remote", JSON.createObjectNode(), count);
+        var guarded = approval.guard(tool); assertEquals(ToolOrigin.MCP, guarded.origin());
+        var input = JSON.createObjectNode().put("text", "approved");
+        assertTrue(guarded.execute(input, new ToolContext(root)).isError());
+        approval.reply("{\"approved\":true,\"operations\":[{\"tool\":\"srv_write\",\"input\":{\"text\":\"approved\"}}]}");
+        assertTrue(guarded.execute(input, new ToolContext(root)).isSuccess());
+        assertTrue(guarded.execute(JSON.createObjectNode().put("text", "other"), new ToolContext(root)).isError()); assertEquals(1, count.get());
+        var tools = new ToolRegistry(); tools.register(guarded); tools.register(new com.acode.mcp.LoadMcpToolsTool());
+        var c = conversation(); var view = ToolVisibilityPolicy.expose(tools, tools.availableList().stream().filter(t -> t.origin() == ToolOrigin.MCP).toList(), c.mcpTools());
+        assertEquals(List.of("LoadMcpTools"), view.tools().stream().map(Tool::name).toList());
+    }
+
     @Test void spawnPersistResumeAndDeleteThroughTools() throws Exception {
         var provider = FakeProvider.streaming("done");
         try (var session = session(provider, new ToolRegistry())) {

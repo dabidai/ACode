@@ -8,6 +8,9 @@ import java.util.Map;
  * permission_mode / memory_auto / mcp_servers
  */
 public class AppConfig {
+    private boolean mcpLazyLoading = true;
+    public boolean isMcpLazyLoading() { return mcpLazyLoading; }
+    public void setMcpLazyLoading(boolean enabled) { mcpLazyLoading = enabled; }
     private boolean coordinatorMode;
     public boolean isCoordinatorMode() { return com.acode.team.CoordinatorMode.enabled(coordinatorMode, System.getenv("ACODE_COORDINATOR_MODE")); }
     public boolean getCoordinatorMode() { return coordinatorMode; }

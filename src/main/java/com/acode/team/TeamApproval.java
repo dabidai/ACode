@@ -36,6 +36,7 @@ final class TeamApproval {
     }
     Tool guard(Tool delegate) {
         return new Tool() {
+            public ToolOrigin origin() { return delegate.origin(); }
             public String name() { return delegate.name(); }
             public String description() { return delegate.description(); }
             public Permission permission() { return delegate.permission(); }

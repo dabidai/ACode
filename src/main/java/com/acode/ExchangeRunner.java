@@ -142,6 +142,7 @@ public class ExchangeRunner {
         Agent agent = new Agent(provider, conversation, toolRegistry,
                 new ToolContext(workingDirectory == null ? projectRoot : workingDirectory.get()), maxIterations(), contextManager);
         agent.setPlanMode(planMode);
+        conversation.mcpTools().setEnabled(config.isMcpLazyLoading());
         agent.setSkillRuntime(skillRuntime);
         agent.setHookEngine(hookEngine, input);
         agent.setConfirmationGate(new EventConfirmationGate());

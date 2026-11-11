@@ -18,6 +18,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ConfigLoaderMcpTest {
 
+    @Test void lazyLoadingDefaultsAndProjectOverride() throws IOException {
+        assertTrue(ConfigLoader.load(globalFile(), projectDir()).isMcpLazyLoading());
+        write(globalFile(), "mcp_lazy_loading: false\n");
+        org.junit.jupiter.api.Assertions.assertFalse(ConfigLoader.load(globalFile(), projectDir()).isMcpLazyLoading());
+        write(projectDir().resolve(".acode/config.yaml"), "mcp_lazy_loading: true\n");
+        assertTrue(ConfigLoader.load(globalFile(), projectDir()).isMcpLazyLoading());
+    }
+    @Test void lazyLoadingRejectsNonBooleansWithSource() throws IOException {
+        for (String value : List.of("\"true\"", "1", "null")) {
+            write(globalFile(), "mcp_lazy_loading: " + value + "\n");
+            var error = assertThrows(ConfigException.class, () -> ConfigLoader.load(globalFile(), projectDir()));
+            assertTrue(error.getMessage().contains(globalFile().toString()));
+            assertTrue(error.getMessage().contains("mcp_lazy_loading 必须是 true/false"));
+        }
+    }
+
     @TempDir
     Path tempDir;
 

@@ -77,9 +77,22 @@ public final class SkillRuntime {
         }
     }
     public synchronized Snapshot snapshot() {
+        return snapshotOf(active.values());
+    }
+    /** Final batch projection without mutating live state or history. */
+    public synchronized Snapshot project(List<SkillActivation> candidates) {
+        var projected = new LinkedHashMap<>(active);
+        for (var candidate : candidates) {
+            if (!candidate.successful() || candidate.generation() != generation) continue;
+            projected.remove(candidate.definition().name());
+            projected.put(candidate.definition().name(), candidate);
+        }
+        return snapshotOf(projected.values());
+    }
+    private static Snapshot snapshotOf(Collection<SkillActivation> activations) {
         Set<String> allowed = null;
         String model = null;
-        for (SkillActivation a : active.values()) {
+        for (SkillActivation a : activations) {
             if (!a.definition().allowedTools().isEmpty()) {
                 if (allowed == null) allowed = new HashSet<>(a.definition().allowedTools());
                 else allowed.retainAll(a.definition().allowedTools());
@@ -98,7 +111,8 @@ public final class SkillRuntime {
     }
     public synchronized String drainReminder() { String value = reminder; reminder = null; return value; }
     public record Snapshot(Set<String> allowed, String model) {
-        public boolean allows(String name) { return allowed == null || name.equals("LoadSkill") || allowed.contains(name); }
+        public boolean allows(String name) { return allowed == null || name.equals("LoadSkill")
+                || name.equals(com.acode.mcp.LoadMcpToolsTool.NAME) || allowed.contains(name); }
         public List<Tool> filter(List<Tool> tools) { return tools.stream().filter(t -> allows(t.name())).toList(); }
     }
 }

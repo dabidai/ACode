@@ -177,3 +177,6 @@
 **参考资料**
 - 假 server：T2 的 FakeMcpServer（可加故障注入参数）；HttpServer 复用 T3 假 server 处理器
 - 构建验证：`JAVA_HOME="D:\java\jdk21" mvn test` 全绿后按 checklist.md ⚑ 项逐条手测
+
+
+后续演进：MCP 工具定义按需向模型暴露见[延迟加载规格](lazy-loading/spec.md)、[任务](lazy-loading/tasks.md)、[验收](lazy-loading/checklist.md)。本章保留原连接与协议层历史。

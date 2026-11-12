@@ -96,3 +96,6 @@ MCP（Model Context Protocol）是 AI 工具接入的开放标准：社区已经
 - 工具列表动态变更推送（tools/listChanged）
 - server 级认证框架（OAuth 等：仅支持配置静态请求头透传）
 - 非 Windows 平台的 shell 包装细节与 Unix 特有环境差异的逐项打磨（白名单保留基本项，以平台判别的通用集合为准）
+
+
+后续演进：MCP 工具定义按需向模型暴露见[延迟加载规格](lazy-loading/spec.md)、[任务](lazy-loading/tasks.md)、[验收](lazy-loading/checklist.md)。本章保留原连接与协议层历史。

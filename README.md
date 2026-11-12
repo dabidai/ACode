@@ -136,6 +136,10 @@ java -jar target/acode.jar --resume # 恢复上次会话
 
 ## 🔗 MCP 工具生态
 
+MCP 工具定义默认按需发送给模型：首轮提供名称目录，模型通过 `LoadMcpTools` 按准确注册名加载所需工具，下一轮请求才携带完整定义。同一会话保留已加载状态，`/clear`、恢复或切换会话后重新发现；子代理与团队成员各自管理加载状态。设置 `mcp_lazy_loading: false` 可恢复全量发送。工具定义和目录计入上下文估算；远端定义变化需重启以重新发现。
+
+设计、任务与验收见 [MCP 延迟加载文档](docs/ch06/lazy-loading/spec.md)。首轮 Token 节省比例以固定样本实测为准。
+
 ACode 作为 MCP（Model Context Protocol）客户端，把社区 MCP Server 暴露的工具注册进工具中心，Agent 调用时无感。在外部配置声明 `mcp_servers` 段，启动自动连接：
 
 ```yaml

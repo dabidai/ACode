@@ -86,3 +86,6 @@
 - [x] `grep -rn "mcp" src/main/java` 返回 ≥10 条（MCP 包落地，含各文件 package 行）；`grep -rn "JsonRpc" src/main/java` 返回 ≥5 条（实测 36 / 41 条）
 - [ ] 真实社区 server 手测：`mcp_servers` 声明 `command: npx, args: [-y, "@modelcontextprotocol/server-everything"]` → 启动 ACode → Agent 请求的工具列表含 `everything_工具名` 格式工具 → 调用成功返回
 - [x] 全程 `mvn test` 全绿（构建环境 `JAVA_HOME=D:\java\jdk21`；新增 mcp 包测试均无外部网络依赖——假 server 均本地；692 用例全绿）
+
+
+后续演进：MCP 工具定义按需向模型暴露见[延迟加载规格](lazy-loading/spec.md)、[任务](lazy-loading/tasks.md)、[验收](lazy-loading/checklist.md)。本章保留原连接与协议层历史。

@@ -464,7 +464,7 @@ CPR 报第 1 行、内容被从头覆盖，**未解决**。作为独立待修项
 
 ## v8：活动输入期间 resize 修复
 
-**触发**：`docs/ui-resize-diagnosis/` 与 `probe/ResizeProbe.java fix` 已把问题收敛到两层：活动
+**触发**：[终端窗口问题总结](../Optimize/terminal-window-issues.md) 归纳的历史诊断已把问题收敛到两层：活动
 `readLine()` 会临时接管 WINCH，应用层 handler 无法重建 prompt；终端 reflow 后，JLine Display
 仍持有旧光标模型，单纯 `resize()+reset()` 不能把底部输入块重新锚定。
 

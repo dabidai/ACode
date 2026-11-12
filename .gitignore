@@ -10,6 +10,9 @@ dependency-reduced-pom.xml
 # ACode 配置（可能含 API key，绝不上传）
 .acode/
 
+# 根目录下的本地工作区与工具状态目录（如 .planning、.claude）
+/.*/
+
 # 日志
 *.log
 acode-*.txt

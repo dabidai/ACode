@@ -40,4 +40,4 @@ runner 的显式 per-dispatch approval 谓词仅供可信装配端传入精确�
 - `SubAgentEndToEndTest`：主 Agent 工具派发、子请求、tool_result 回填及父级最终回复；普通定义与 Fork 均覆盖。
 - `AgentToolIntegrationTest`：真实 Controller 的派发、审批拒绝、启动告警、摘要显示和 plan 工具表。
 - `SubAgentRunnerTest` / `SubAgentPermissionTest`：工具范围、父级能力上限、取消、队列背压、权限及沙箱。
-- 全量统计和 jar 验证结果记录在 checklist.md；真实 provider 与终端项目保留待验收。
+- 全量统计和 jar 验证结果记录在 checklist.md；真实 provider 的 Explore/Fork/Verification 冒烟已通过，证据见 live-validation.md；真实终端项目按用户意见保留人工验收。

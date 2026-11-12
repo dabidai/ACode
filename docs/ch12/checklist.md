@@ -1,6 +1,6 @@
 # ACode 阶段十二：SubAgent —— 子 Agent 与任务分发 — checklist
 
-> 最后更新：2026-09-27
+> 最后更新：2026-09-28
 > 对应 `spec.md` 的能力清单与 `tasks.md` 的 T1-T10；所有阈值、内置定义、错误文案集中在本页顶部「默认值说明」，验收时以本页为准
 > 需要真实 provider 密钥的项标记 ⚑；未运行手动验收前相应项保持未勾选
 
@@ -212,9 +212,21 @@ disallowedTools: [Agent, EditFile, WriteFile]
 - [x] 打包成功；以 jar 为唯一依赖运行 Ch12JarSmoke，实际加载 Explore/Plan/general-purpose/Verification；资源逐字节对照源码通过。
 - [x] `rg BACKGROUND_TOOLS src/main/java` 仅命中常量定义；Agent.java 无 AgentTool 专用分支；SubAgentRunner.java 无 MemoryManager。
 
-## 真机端到端验收（尚未执行）
+## 真实模型底座验收（2026-09-28）
 
-在独立临时项目和测试用户目录运行最新 jar，配置有效 provider，详见 docs/manual-test.md 阶段十二。
+使用生产 jar、真实 provider 和隔离项目，模型 deepseek-v4-flash，共 11 次请求；本清单保留关键验收结果。
+
+- [x] Explore 实际读取 ReadFileTool.java 与 WriteFileTool.java，最终报告包含两个类名。
+- [x] Fork 引用父历史 ORCHID-27 和实际读取的随机 README 标记；子结果以 Scope: 开头且不超过 500 字。
+- [x] Verification 实际执行 `javac ProbeCheck.java` 和 `java ProbeCheck`，生成 class、输出 CH12_BUILD_TEST_PASS，报告 VERDICT: PASS。
+
+Verification 使用隔离的微型 Java 冒烟项目；ACode 全量回归证据仍以上述 1256 项测试为准。本探针直接验证 runner，不替代 Controller 终端交互。
+
+## 真机终端端到端验收（保留人工验收）
+
+用户于 2026-09-28 确认暂不方便操作终端，以下组合场景保持未勾选。
+
+在独立临时项目和测试用户目录运行最新 jar，配置有效 provider，逐项执行以下人工验收。
 
 - [ ] ⚑ 让 Explore 查找工具实现类；最终报告引用真实文件，界面只显示父 Agent 卡片与完成摘要。
 - [ ] ⚑ 多轮对话后留空类型派临时子任务；能引用上文，子任务报告以 Scope: 开头且不超过 500 字（检查工具结果，主模型可能转述）。
@@ -233,7 +245,7 @@ disallowedTools: [Agent, EditFile, WriteFile]
 
 ## 测试强化复核（2026-09-27）
 
-- [x] 新增 20 个测试、强化 2 个原测试；完整说明见 docs/ch12/test-review.md。
+- [x] 新增 20 个测试、强化 2 个原测试；独立测试复核文档已清理，验收结果保留于本清单。
 - [x] SubAgentBoundaryTest：7 项通过，覆盖结构化历史深复制、重试污染、空最终回复、触顶、工具异常、缺权限及取消清理。
 - [x] SubAgentPermissionTest：授权不同文件/工具负例、deny 优先级与 48 种权限组合通过；额外根测试增加默认沙箱必须拒绝的负对照。
 - [x] AgentToolIntegrationTest：真实装配路径的 Skill 模型/范围、plan 中 slash fork、失败后恢复、取消后继续对话均通过。
